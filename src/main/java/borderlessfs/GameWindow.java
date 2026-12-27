@@ -18,7 +18,8 @@ final class GameWindow {
     private static final long POLL_MS = 50;
 
     private static final AtomicBoolean pending = new AtomicBoolean(false);
-    private static volatile boolean done = false;
+    /** The LWJGL of https://github.com/jeffzyliu/SlayTheSpire-AppleSilicon handles level, position, focus and pointer itself. */
+    private static volatile boolean appHandlesWindow = false;
     /** The number of the window that prepare() has seen; the game makes a new window when it changes the display mode. */
     private static long preparedWindow = 0;
     private static boolean borderless;
@@ -51,8 +52,9 @@ final class GameWindow {
         Thread poller = new Thread(new Runnable() {
             @Override
             public void run() {
-                while (!done) {
-                    if (pending.compareAndSet(false, true)) dispatchMain(TICK);
+                while (borderless || !appHandlesWindow) {
+                    if (borderless) DisplayFit.poll();
+                    if (!appHandlesWindow && pending.compareAndSet(false, true)) dispatchMain(TICK);
                     try {
                         Thread.sleep(POLL_MS);
                     } catch (InterruptedException e) {
@@ -67,22 +69,23 @@ final class GameWindow {
 
     private static void tick() {
         Pointer app = msg(cls("NSApplication"), "sharedApplication");
-        Pointer window = findGameWindow(app);
+        Pointer window = find(app);
         if (window == null) {
             hideCursor(false);
-            return;
-        }
-        // the LWJGL of https://github.com/jeffzyliu/SlayTheSpire-AppleSilicon does all of this itself
-        if (respondsTo(window, "coverScreenWhileFocused")) {
-            done = true;
-            System.out.println("[BorderlessFullscreen] This app handles its window itself; leaving it alone.");
             return;
         }
         long number = msgLong(window, "windowNumber");
         if (number != preparedWindow) {
             preparedWindow = number;
-            prepare(app, window);
+            if (borderless) DisplayFit.hideChangesFromLwjgl(window);
+            if (respondsTo(window, "coverScreenWhileFocused")) {
+                appHandlesWindow = true;
+                System.out.println("[BorderlessFullscreen] This app handles its window itself; only fitting it to the display.");
+            } else {
+                prepare(app, window);
+            }
         }
+        if (appHandlesWindow) return;
 
         // Spotlight and similar palettes take the keyboard but leave the game the active app, and they open below the raised
         // level. So the test is whether the window has the keyboard, not whether the app is active.
@@ -121,7 +124,7 @@ final class GameWindow {
     }
 
     /** The NSWindow subclass of LWJGL 2; the mod launcher has windows of its own. */
-    private static Pointer findGameWindow(Pointer app) {
+    static Pointer find(Pointer app) {
         Pointer windows = msg(app, "windows");
         long count = msgLong(windows, "count");
         for (long i = 0; i < count; i++) {

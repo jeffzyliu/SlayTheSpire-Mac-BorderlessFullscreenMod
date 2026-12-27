@@ -6,7 +6,7 @@
 - `mvn -q package` produces `target/BorderlessFullscreen.jar` (JNA is not bundled; the mod uses the copy inside the game jar).
 - Install by copying the jar into `~/Library/Application Support/Steam/steamapps/common/SlayTheSpire/SlayTheSpire.app/Contents/Resources/mods/`, then restart the game. `./verify.sh [GAME.app]` is the test: run it after every change (it needs the screen; its header has the details).
 - Source level is Java 8 (`maven.compiler.release` 8) because the game ships a Java 8 JRE. No lambdas needed, but keep to Java 8 APIs.
-- `src/main/java/com/evacipated/.../SpireInitializer.java` is a compile-only stub; the jar excludes it and ModTheSpire supplies the real one.
+- `src/main/java/com/evacipated/` holds compile-only stubs of ModTheSpire's annotations; the jar excludes them and ModTheSpire supplies the real ones.
 
 ## Architecture
 
@@ -14,16 +14,17 @@ macOS-only ModTheSpire mod that gives Slay the Spire borderless fullscreen by dr
 
 - `SettingsPanel` registers a BaseMod mod-settings entry (the mod depends on BaseMod). Its button calls `DisplayConfig.setBorderless()`.
 - `DisplayConfig` reads and writes `info.displayconfig` in the running app's working directory.
-- `ObjC` is a minimal Objective-C runtime bridge: `msg*` helpers wrap `objc_msgSend`, and `dispatchMain` runs a callback on the Cocoa main thread. The only struct return is `msgPoint` (16-byte `NSPoint`, plain `objc_msgSend`; a struct over 16 bytes would need `objc_msgSend_stret` on x86_64).
+- `ObjC` is a minimal Objective-C runtime bridge: `msg*` helpers wrap `objc_msgSend`, and `dispatchMain` runs a callback on the Cocoa main thread. The only struct that a message returns is `msgPoint` (16-byte `NSPoint`, plain `objc_msgSend`; a struct over 16 bytes would need `objc_msgSend_stret` on x86_64, so sizes come from C functions).
 - `BorderlessFullscreen` (`@SpireInitializer`) runs before the game reads its settings. If the game is set to borderless windowed, it saves the size of the main display; then it starts `GameWindow`.
-- `GameWindow` schedules `tick()` on the main thread every `POLL_MS`. It finds the LWJGL window (`MacOSXKeyableWindow`) and handles its level, position, focus and pointer. It stops for good if the window has the method `coverScreenWhileFocused`: the LWJGL of the SlayTheSpire-AppleSilicon project then does all of this itself.
+- `GameWindow` schedules `tick()` on the main thread every `POLL_MS`. It finds the LWJGL window (`MacOSXKeyableWindow`) and handles its level, position, focus and pointer. It leaves all of that alone if the window has the method `coverScreenWhileFocused`: the LWJGL of the SlayTheSpire-AppleSilicon project then does it itself.
+- `DisplayFit` watches the main display in borderless windowed mode, in every app, and scales the running game to a new one. `PointerPatch` corrects where LWJGL then puts the pointer for a controller.
 
 ## Design notes
 
 - The approach mirrors Wine's macOS driver (`dlls/winemac.drv/cocoa_window.m` and `cocoa_app.m`): raise the window level instead of hiding the menu bar.
 - Do not use `NSApplication setPresentationOptions:`. It hides the menu bar on all displays, and adding `DisableMenuBarTransitions` (bit 10) makes macOS silently ignore the call. An invalid combination throws an NSException through JNA and aborts the JVM.
-- Windows above normal level vanish from Mission Control unless the collection behavior above is set; both are applied together.
+- Windows above normal level vanish from Mission Control unless `GameWindow.BEHAVIOR` is set as their collection behavior, so each new window gets that before its level is raised.
 - The game never grabs the mouse. It sets a 1x1 transparent native cursor once and draws its own. LWJGL only applies that cursor on mouse-entered events, which don't fire on launch or on re-activation, hence the native hide.
 - Test `isKeyWindow`, not `NSApp isActive`: Spotlight and similar palettes take the keyboard while the game stays the active app, and they open below level 26.
 - `NSCursor hide`/`unhide` are counted, so they go through `hideCursor()`, which only calls on a state change. Any early exit from `tick()` must call `hideCursor(false)`.
-- All AppKit calls must run on the main thread. Keep the `TICK` callback in a static field, or JNA garbage-collects it.
+- All AppKit calls must run on the main thread. Keep the callbacks `TICK` and `FIT` in static fields, or JNA garbage-collects them.

@@ -4,13 +4,13 @@ This is a ModTheSpire-based mod for Slay the Spire to fix borderless fullscreen 
 
 ![](./docs/menubar-mouseshowing.jpg)
 
-BorderlessFullscreen fixes this behavior, correctly hiding the menu bar whenever the game window is focused, and adding new mouse hiding behavior. Spotlight and similar palettes still open above the game. At each start it also sets the game to the resolution of your main display, so you can switch between displays without changing the graphics settings. A mod config button turns borderless windowed mode on.
+BorderlessFullscreen fixes this behavior, correctly hiding the menu bar whenever the game window is focused, and adding new mouse hiding behavior. Spotlight and similar palettes still open above the game. At each start it also sets the game to the resolution of your main display, so you can switch between displays without changing the graphics settings. When the main display changes while you play, for example because you unplug a monitor, the game moves to the new one. It keeps the resolution it started with until the next start: the whole picture is scaled, with black bars where the display has another shape. A mod config button turns borderless windowed mode on.
 
 ![](./docs/mod-settings.png)
 
 This mod is not yet released to the steam workshop.
 
-The mod is made for the normal Intel version of the game. In an app built with [SlayTheSpire-AppleSilicon](https://github.com/jeffzyliu/SlayTheSpire-AppleSilicon), which has its own fixes for the window and the mouse, it only sets the resolution.
+The mod is made for the normal Intel version of the game. In an app built with [SlayTheSpire-AppleSilicon](https://github.com/jeffzyliu/SlayTheSpire-AppleSilicon), which has its own fixes for the window and the mouse, it only fits the game to the display.
 
 ## Installation
 
@@ -22,7 +22,7 @@ Download the newest release. Place `BorderlessFullscreen.jar` into the `Contents
 
 To build this mod yourself, you need maven. Acquire the dependencies `desktop-1.0.jar` and `BaseMod.jar` from your Slay The Spire game and from the steam workshop downloads folder, and place them into the `lib` directory. Then run `mvn package`. The mod is built into `target/BorderlessFullscreen.jar`.
 
-To check the mod, run `./verify.sh`. It builds the mod, starts the game with it in a temporary copy, without Steam and without your saves, and checks the window, the mouse and the saved resolution from outside. It takes over the screen for about a minute. The top of the script says what it needs.
+To check the mod, run `./verify.sh`. It builds the mod, starts the game with it in a temporary copy, without Steam and without your saves, and checks the window, the mouse and the saved resolution from outside. It takes over the screen for about a minute and a half. The top of the script says what it needs.
 
 ## Design notes
 
@@ -34,4 +34,6 @@ When the game opens its window, the mod gives it the focus, and in borderless wi
 
 Finally, it checks the location of the mouse, and enforces mouse hiding if the game window is focused and the mouse position is on the game window. This runs regardless of what display mode the game is in.
 
-These actions happen every 50ms in a loop. The level is only set when it has to change, and the collection behavior, the position and the focus once for each new window. The mouse hiding part runs every 50ms tick.
+The game takes its layout from the resolution it starts with, so a new display cannot change that resolution. Instead the mod fixes the size of the OpenGL picture, stops LWJGL from reporting a new window size to the game, fills the new display with the window, and puts the view with the picture in the middle of it. The bounds of the view convert the mouse position.
+
+A loop checks the window, the mouse and the size of the main display every 50ms. The level is only set when it has to change, and the collection behavior, the position and the focus once for each new window. After a change of the main display the window is fitted three times within two seconds, because macOS also moves windows then.

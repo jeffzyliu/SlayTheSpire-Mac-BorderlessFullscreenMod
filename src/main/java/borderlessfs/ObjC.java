@@ -23,6 +23,8 @@ final class ObjC {
 
     private static final NativeLibrary OBJC = NativeLibrary.getInstance("objc");
     private static final NativeLibrary SYSTEM = NativeLibrary.getInstance("System");
+    /** What the game has loaded already, such as CoreGraphics and OpenGL: frameworks are no files that JNA could find. */
+    static final NativeLibrary PROCESS = NativeLibrary.getProcess();
 
     private static final Function MSG = OBJC.getFunction("objc_msgSend");
     private static final Function GET_CLASS = OBJC.getFunction("objc_getClass");
@@ -30,6 +32,7 @@ final class ObjC {
     private static final Function CLASS_NAME = OBJC.getFunction("object_getClassName");
 
     private static final Function DISPATCH_ASYNC = SYSTEM.getFunction("dispatch_async_f");
+    private static final Function DISPATCH_SYNC = SYSTEM.getFunction("dispatch_sync_f");
     /** dispatch_get_main_queue() is a macro for &_dispatch_main_q. */
     private static final Pointer MAIN_QUEUE = SYSTEM.getGlobalVariableAddress("_dispatch_main_q");
 
@@ -93,6 +96,32 @@ final class ObjC {
     /** Runs fn on the Cocoa main thread. Keep a strong reference to fn so it isn't collected. */
     static void dispatchMain(DispatchFunction fn) {
         DISPATCH_ASYNC.invoke(Void.class, new Object[]{MAIN_QUEUE, Pointer.NULL, fn});
+    }
+
+    /** The same, and returns when fn has ended. Never call it on the main thread. */
+    static void dispatchMainAndWait(DispatchFunction fn) {
+        DISPATCH_SYNC.invoke(Void.class, new Object[]{MAIN_QUEUE, Pointer.NULL, fn});
+    }
+
+    /** Never the result of msg: x86_64 has another objc_msgSend for structs of this size. */
+    public static class NSRect extends Structure {
+        public double x, y, width, height;
+
+        @Override
+        protected List<String> getFieldOrder() {
+            return Arrays.asList("x", "y", "width", "height");
+        }
+
+        public static class ByValue extends NSRect implements Structure.ByValue {
+            public ByValue() {}
+
+            public ByValue(double x, double y, double width, double height) {
+                this.x = x;
+                this.y = y;
+                this.width = width;
+                this.height = height;
+            }
+        }
     }
 
     public static class NSPoint extends Structure {

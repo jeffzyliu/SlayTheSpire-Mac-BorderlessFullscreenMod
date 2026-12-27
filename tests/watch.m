@@ -1,6 +1,8 @@
 // Look at the window of a game from outside, while it has the focus and while something else takes it.
 // Usage: watch PID OTHER.app   print what is seen; OTHER.app holds this same program
 //        watch size [pixels]   print the size of the main display, in points or in pixels
+//        watch window PID      print x, y, width and height of the window of the game, from the top left of the main display
+//        watch pointer [X Y]   move the pointer there, as a mouse does, and print where it is
 //        watch palette         open a palette like Spotlight for four seconds: it takes the keyboard but leaves the app active
 //        (no arguments)        be another app for four seconds
 #import <AppKit/AppKit.h>
@@ -64,6 +66,19 @@ static BOOL find_window(pid_t pid, CGRect *bounds, int *level) {
     return NO;
 }
 
+/** The app whose window lies above the game there, or nil. */
+static NSString *owner_at(CGPoint spot, pid_t pid) {
+    NSArray *windows = CFBridgingRelease(CGWindowListCopyWindowInfo(kCGWindowListOptionOnScreenOnly, kCGNullWindowID));
+    for (NSDictionary *w in windows) { // from the front to the back
+        CGRect r;
+        CGRectMakeWithDictionaryRepresentation((CFDictionaryRef)w[(id)kCGWindowBounds], &r);
+        BOOL is_pointer = [w[(id)kCGWindowLayer] intValue] >= CGWindowLevelForKey(kCGCursorWindowLevelKey);
+        if (is_pointer || !CGRectContainsPoint(r, spot)) continue;
+        return [w[(id)kCGWindowOwnerPID] intValue] == pid ? nil : w[(id)kCGWindowOwnerName];
+    }
+    return nil;
+}
+
 /** An app can hide the pointer, or give it a transparent image. */
 static BOOL pointer_is_hidden(void) {
     if (!CGCursorIsVisible()) return YES;
@@ -97,7 +112,11 @@ static int watch(pid_t pid, NSString *other) {
     if (!wait_for_front(pid, YES, 10)) { puts("the window never got the focus"); return 1; }
     wait_seconds(2);
     if (!find_window(pid, &bounds, &level)) { puts("the window is gone"); return 1; }
-    CGWarpMouseCursorPosition(CGPointMake(CGRectGetMidX(bounds), CGRectGetMidY(bounds)));
+    // (not in the middle, where macOS opens its dialogs)
+    CGPoint spot = CGPointMake(bounds.origin.x + bounds.size.width / 4, bounds.origin.y + bounds.size.height * 3 / 4);
+    CGWarpMouseCursorPosition(spot);
+    NSString *cover = owner_at(spot, pid);
+    if (cover) { printf("a window of %s covers the game, close it and try again\n", cover.UTF8String); return 1; }
     report("with the focus", pid);
 
     NSWorkspaceOpenConfiguration *open = [NSWorkspaceOpenConfiguration configuration];
@@ -117,8 +136,30 @@ static int watch(pid_t pid, NSString *other) {
     return 0;
 }
 
+static int print_window(pid_t pid) {
+    CGRect r;
+    int level;
+    if (!find_window(pid, &r, &level)) { puts("no window"); return 1; }
+    printf("%.0f %.0f %.0f %.0f\n", r.origin.x, r.origin.y, r.size.width, r.size.height);
+    return 0;
+}
+
+static int pointer(const char *x, const char *y) {
+    if (x) {
+        if (!AXIsProcessTrusted()) { puts("not allowed"); return 0; }
+        CGPoint to = {atof(x), atof(y)};
+        CGEventPost(kCGHIDEventTap, (CGEventRef)CFAutorelease(CGEventCreateMouseEvent(NULL, kCGEventMouseMoved, to, kCGMouseButtonLeft)));
+        usleep(300000);
+    }
+    CGPoint mouse = CGEventGetLocation((CGEventRef)CFAutorelease(CGEventCreate(NULL)));
+    printf("%.0f %.0f\n", mouse.x, mouse.y);
+    return 0;
+}
+
 int main(int argc, char **argv) {
     @autoreleasepool {
+        if (argc == 3 && !strcmp(argv[1], "window")) return print_window(atoi(argv[2]));
+        if (argc >= 2 && !strcmp(argv[1], "pointer")) return pointer(argc == 4 ? argv[2] : NULL, argv[argc - 1]);
         if (argc >= 2 && !strcmp(argv[1], "size")) return print_size(argc == 3);
         if (argc == 3 && atoi(argv[1]) > 0) {
             CGPoint mouse = CGEventGetLocation((CGEventRef)CFAutorelease(CGEventCreate(NULL)));
