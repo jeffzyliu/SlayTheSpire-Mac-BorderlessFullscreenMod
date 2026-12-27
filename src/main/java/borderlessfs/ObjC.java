@@ -77,6 +77,10 @@ final class ObjC {
         return (MSG.invokeLong(args(receiver, selector, rest)) & 0xFF) != 0;
     }
 
+    static boolean respondsTo(Pointer receiver, String selector) {
+        return msgBool(receiver, "respondsToSelector:", sel(selector));
+    }
+
     /** A 16-byte struct is returned in registers on both arm64 and x86_64, so never _stret. */
     static NSPoint msgPoint(Pointer receiver, String selector) {
         return (NSPoint) MSG.invoke(NSPoint.ByValue.class, args(receiver, selector, new Object[0]));
@@ -103,8 +107,12 @@ final class ObjC {
             public ByValue() {}
 
             public ByValue(NSPoint p) {
-                x = p.x;
-                y = p.y;
+                this(p.x, p.y);
+            }
+
+            public ByValue(double x, double y) {
+                this.x = x;
+                this.y = y;
             }
         }
     }
