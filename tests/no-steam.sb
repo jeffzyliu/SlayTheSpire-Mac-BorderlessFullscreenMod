@@ -1,0 +1,8 @@
+; Sandbox for game tests: no network, no Steam, and no writes to the home folder outside the run folder.
+; Parameters: HOME_DIR, RUN_DIR
+(version 1)
+(allow default)
+(deny network*)
+(deny file-read* (subpath (string-append (param "HOME_DIR") "/Library/Application Support/Steam")))
+(deny file-write* (subpath (param "HOME_DIR")))
+(allow file-write* (subpath (param "RUN_DIR")))
