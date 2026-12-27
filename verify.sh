@@ -139,8 +139,6 @@ expect() {  # NAME LEVEL COVERS WIDTH HEIGHT BORDERLESS: compare that, and the s
   local run=$work/$1 config
   # an app that handles its window itself may keep the pointer as it was
   [ $own = no ] || sed -i '' -E '/^under/s/pointer (hidden|visible)/pointer visible/' "$run/seen"
-  # and in a window with a frame its pointer is known to be wrong at times
-  [ "$own $2" != "yes 0" ] || sed -i '' -E '/^(with|after)/s/pointer (hidden|visible)/pointer hidden/' "$run/seen"
   diff - "$run/seen" >&2 << END || die "$1: < expected, > seen"
 with the focus: level $2, pointer hidden, $3
 under another app: level 0, pointer visible, $3
