@@ -1,5 +1,5 @@
 # Build output and user-supplied dependency jars
-lib/
+/lib/
 target/
 
 # IDE
