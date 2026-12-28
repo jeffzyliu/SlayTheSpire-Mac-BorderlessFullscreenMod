@@ -140,9 +140,17 @@ press_settings_button() {  # in a window with a frame; what it saves must last u
   tell button
   saved "$width $height 60 false true false" "after the button on the settings page"
   switches=$(state switches)
-  [ "$switches" = "fullscreen false, borderless true" ] || die "after the button, the game's own switches show: $switches"
+  # (the game offers one resolution for borderless, and many for a window)
+  [ "$switches" = "fullscreen false, borderless true, resolutions 1" ] || die "after the button, the game's own options show: $switches"
   tell vsync
   saved "$width $height 60 false true true" "after the button and a change of VSync"
+
+  tell "resolution 1280 720"
+  tell vsync
+  saved "1280 720 60 false true false" "after another resolution"
+  tell button
+  tell vsync
+  saved "$width $height 60 false true true" "after the button in borderless mode and a change of VSync"
 }
 
 report() {  # WHEN: print what is seen of the window on the stand-in, in the words of watch

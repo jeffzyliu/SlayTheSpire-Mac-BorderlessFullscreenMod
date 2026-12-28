@@ -18,7 +18,7 @@ The window test of `tests/ci.sh` (`WINDOW=1`) also uses the real desktop. It is 
 
 macOS-only ModTheSpire mod that gives Slay the Spire borderless fullscreen by driving AppKit directly through JNA (no native code of our own).
 
-- `SettingsPanel` registers a BaseMod mod-settings entry (the mod depends on BaseMod). Its button calls `DisplayConfig.setBorderless()`, and changes the game's own copy of these settings, which the game writes over the file later.
+- `SettingsPanel` registers a BaseMod mod-settings entry (the mod depends on BaseMod). Its button presses the game's own switch for borderless, and then saves the size of the main display: with `DisplayConfig.setBorderless()`, and in the game's own copy, which the game writes over the file later.
 - `DisplayConfig` reads and writes `info.displayconfig` in the running app's working directory.
 - `ObjC` is a minimal Objective-C runtime bridge: `msg*` helpers wrap `objc_msgSend`, and `dispatchMain` runs a callback on the Cocoa main thread. The only struct that a message returns is `msgPoint` (16-byte `NSPoint`, plain `objc_msgSend`; a struct over 16 bytes would need `objc_msgSend_stret` on x86_64, so sizes come from C functions).
 - `BorderlessFullscreen` (`@SpireInitializer`) runs before the game reads its settings. If the game is set to borderless windowed, it saves the size of the main display; then it starts `GameWindow`.
