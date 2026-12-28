@@ -1,14 +1,18 @@
 #!/usr/bin/env bash
-# Build the mod, start the real game with it in a throwaway copy, and look at the game's window from outside.
+# Build the mod, start the real game with it in a throwaway copy, and look at the game's window.
 # The game runs without Steam and network, and does not touch your saves.
-# The screen must be unlocked. Takes the focus and the mouse for about a minute and a half: do not use the Mac meanwhile.
-# Usage: ./verify.sh [GAME.app]     default: the game in the Steam folder
+# Usage: ./verify.sh [--real] [GAME.app]     default: the game in the Steam folder
+# The game runs on a stand-in for the desktop, which keeps the focus and the mouse to itself, so you can go on working. That cannot show
+# what macOS does by itself. With --real the game gets the real desktop: the screen must be unlocked, and it takes the focus and the mouse
+# for about a minute and a half. Do not use the Mac meanwhile.
 # Environment: MVN (default mvn), JAVA_HOME (JDK 9 or newer), KEEP=1 (keep the folder of the runs)
 # Needs the Command Line Tools, and ModTheSpire and BaseMod from the Steam Workshop.
 set -euo pipefail
 cd "$(dirname "$0")"
 repo=$PWD
 steam="$HOME/Library/Application Support/Steam/steamapps"
+real=no
+if [ "${1:-}" = --real ]; then real=yes; shift; fi
 app=${1:-$steam/common/SlayTheSpire/SlayTheSpire.app}
 die() { echo "FAILED: $*" >&2; exit 1; }
 [ -f "$app/Contents/Resources/desktop-1.0.jar" ] || die "not a Slay the Spire app: $app"
@@ -43,6 +47,12 @@ mod=$work/build/target/BorderlessFullscreen.jar
 tests/build-watch.sh "$work/Other.app" || die "tests/watch.m"
 watch=$work/Other.app/Contents/MacOS/watch
 
+desktop=() # what puts the game on the stand-in for the desktop
+if [ $real = no ]; then
+  tests/get-stand-in.sh "$work/desktop.dylib" || die "the stand-in for the desktop"
+  desktop=(env "DYLD_INSERT_LIBRARIES=$work/desktop.dylib")
+fi
+
 # An app of https://github.com/jeffzyliu/SlayTheSpire-AppleSilicon handles its window itself, and may count in pixels
 unzip -q "$res/desktop-1.0.jar" liblwjgl.dylib -d "$work/natives"
 own=no hidpi=no
@@ -56,7 +66,7 @@ read -r points_wide points_high <<< "$("$watch" size)"
 
 [ $hidpi = no ] || touch "$work/config/hidpi"
 "$javac" --release 8 -Xlint:-options -cp "$mod:$res/desktop-1.0.jar" -d "$work/classes" tests/ConfigCheck.java
-(cd "$work/config" && "$res/jre/bin/java" -Djava.io.tmpdir="$work" -cp "$mod:$res/desktop-1.0.jar:$work/classes" \
+(cd "$work/config" && ${desktop[@]+"${desktop[@]}"} "$res/jre/bin/java" ${desktop[@]+-Dapple.awt.UIElement=true} -Djava.io.tmpdir="$work" -cp "$mod:$res/desktop-1.0.jar:$work/classes" \
   borderlessfs.ConfigCheck "$width" "$height") || die "the settings button"
 echo "OK: the settings button saves borderless at ${width}x$height"
 
@@ -66,13 +76,24 @@ echo '{"modid":"displaycheck","name":"DisplayCheck","version":"1.0.0","author_li
 (cd "$work/check" && zip -qr "$work/DisplayCheck.jar" .)
 
 near() { awk -v a="$1" -v b="$2" -v c="$3" -v d="$4" -v by="$5" 'BEGIN {exit !((a - c)^2 <= by^2 && (b - d)^2 <= by^2)}'; }
+tell() {  # COMMAND: for DisplayCheck.java, which deletes it when it is done
+  local file=$run/game/command
+  echo "$1" > "$file.new"
+  mv "$file.new" "$file"
+  for _ in {1..50}; do [ -e "$file" ] || return 0; sleep 0.1; done
+  die "the game does not obey: $1"
+}
+pointer_place() { if [ $real = yes ]; then "$watch" pointer; else sed -n 4p "$run/game/state"; fi; }
+move_mouse() {  # X Y, as a mouse does; fails if macOS does not allow it
+  if [ $real = yes ]; then [ "$("$watch" pointer "$1" "$2")" != "not allowed" ]; else tell "mouse $1 $2"; fi
+}
 fitted() {  # WIDTH HEIGHT: the main display seems to get this size in points; the picture must fit into it, and the mouse to the picture
-  local folder=$work/borderless-from-another-display/game window state x y left top scale at
-  echo "fit $1 $2" > "$folder/command"
+  local window state x y left top scale at
+  tell "fit $1 $2"
   sleep 3
   window=$("$watch" window "$game")
   [ "$window" = "0 $((points_high - $2)) $1 $2" ] || die "the window for a display of $1 x $2 is at $window"
-  state=$(head -1 "$folder/state")
+  state=$(head -1 "$run/game/state")
   [ "$state" = "${width}x$height drawn in ${width}x$height, last pixel drawn" ] || die "on a display of $1 x $2 the game sees $state"
 
   read -r scale left top <<< "$(awk -v w="$width" -v h="$height" -v sw="$1" -v sh="$2" \
@@ -80,21 +101,21 @@ fitted() {  # WIDTH HEIGHT: the main display seems to get this size in points; t
   local px=$((width / 4)) py=$((height / 4))
   read -r x y <<< "$(awk -v s="$scale" -v l="$left" -v t="$top" -v x=$px -v y=$py 'BEGIN {print l + x / s, t + y / s}')"
   # (the pointer of a controller goes to a real main display, whose top is the top of the window)
-  echo "pointer $px $py" > "$folder/command"
+  tell "pointer $px $py"
   sleep 1
-  read -r -a at <<< "$("$watch" pointer)"
+  read -r -a at <<< "$(pointer_place)"
   near "${at[0]}" "${at[1]}" "$x" "$y" 2 || die "on a display of $1 x $2 the game moves the pointer to ${at[*]} instead of $x $y"
 
-  if [ "$("$watch" pointer "$x" "$(awk -v y="$y" -v o=$((points_high - $2)) 'BEGIN {print y + o}')")" = "not allowed" ]; then
+  if ! move_mouse "$x" "$(awk -v y="$y" -v o=$((points_high - $2)) 'BEGIN {print y + o}')"; then
     echo "not tested: the mouse, because macOS does not allow this program to move it"
     return
   fi
   sleep 1
-  read -r -a at <<< "$(tail -1 "$folder/state")"
+  read -r -a at <<< "$(sed -n 2p "$run/game/state")"
   near "${at[0]}" "${at[1]}" $px $py $((width / $1 + 3)) || die "on a display of $1 x $2 the game sees the mouse at ${at[*]} instead of $px $py"
 }
 follow_display() {
-  echo "stress $points_wide $points_high" > "$work/borderless-from-another-display/game/command"
+  tell "stress $points_wide $points_high"
   sleep 17
   kill -0 "$game" 2> /dev/null || die "the game crashes when the display changes often"
   fitted $((points_wide - 408)) $((points_high - 98)) # bars above and below
@@ -102,8 +123,38 @@ follow_display() {
   fitted "$points_wide" "$points_high"
 }
 
-look() {  # NAME WIDTH HEIGHT BORDERLESS: start the game with these settings, and print what watch sees
-  local run=$work/$1 rc=0
+report() {  # WHEN: print what is seen of the window on the stand-in, in the words of watch
+  local window part="part of the display"
+  sleep 1
+  window=$("$watch" window "$game") || { echo "$1: $window"; return 1; }
+  [ "$window" != "0 0 $points_wide $points_high" ] || part="covers the display"
+  echo "$1: $(sed -n 3p "$run/game/state"), $part"
+}
+change_focus() {  # the same steps as watch
+  for _ in {1..900}; do
+    [ ! -e "$run/game/state" ] || break
+    kill -0 "$game" 2> /dev/null || break
+    sleep 0.1
+  done
+  [ -e "$run/game/state" ] || { echo "the game did not start"; return 1; }
+  local x y wide high
+  read -r x y wide high <<< "$("$watch" window "$game")"
+  [ -n "$high" ] || { echo "the game opened no window"; return 1; }
+  tell "mouse $((x + wide / 4)) $((y + high * 3 / 4))"
+  report "with the focus"
+  tell "other-app 1"
+  report "under another app"
+  tell "other-app 0"
+  report "with it again"
+  tell "palette 1"
+  report "under a palette"
+  tell "palette 0"
+  report "after the palette"
+}
+
+look() {  # NAME WIDTH HEIGHT BORDERLESS: start the game with these settings, and write what is seen of its window
+  local rc=0
+  run=$work/$1
   mkdir -p "$run"/{game/mods,game/preferences,home,tmp}
   cp -c "$res/desktop-1.0.jar" "$run/game/"
   cp -Rc "$res/jre" "$run/game/jre"
@@ -116,10 +167,10 @@ look() {  # NAME WIDTH HEIGHT BORDERLESS: start the game with these settings, an
   echo '{"Master Volume":"0.0"}' > "$run/game/preferences/STSSound"
   echo '{"Upload Data":"false"}' > "$run/game/preferences/STSGameplaySettings"
   (cd "$run/game" && exec env HOME="$run/home" sandbox-exec -D HOME_DIR="$HOME" -D RUN_DIR="$run" -f "$repo/tests/no-steam.sb" \
-    jre/bin/java -Xmx1G -Duser.home="$run/home" -Djava.io.tmpdir="$run/tmp" \
+    ${desktop[@]+"${desktop[@]}"} jre/bin/java ${desktop[@]+-Dapple.awt.UIElement=true "-DstandInDesktop=$work/desktop.dylib"} -Xmx1G -Duser.home="$run/home" -Djava.io.tmpdir="$run/tmp" \
     -jar ModTheSpire.jar --skip-launcher --skip-intro --mods basemod,borderlessfullscreen,displaycheck) > "$run/game.log" 2>&1 &
   game=$!
-  "$watch" "$game" "$work/Other.app" > "$run/seen" 2> "$run/watch.log" || rc=$?
+  if [ $real = yes ]; then "$watch" "$game" "$work/Other.app" 2> "$run/watch.log"; else change_focus; fi > "$run/seen" || rc=$?
   [ $rc != 0 ] || [ "$4" = false ] || follow_display
   kill -0 "$game" 2> /dev/null || { echo "the game ended by itself" >> "$run/seen"; rc=1; }
   # (-9: a game that is asked to end can hang, and would keep the focus)
