@@ -20,9 +20,18 @@ Download the newest release. Place `BorderlessFullscreen.jar` into the `Contents
 
 ## Building
 
-To build this mod yourself, you need maven. Acquire the dependencies `desktop-1.0.jar` and `BaseMod.jar` from your Slay The Spire game and from the steam workshop downloads folder, and place them into the `lib` directory. Then run `mvn package`. The mod is built into `target/BorderlessFullscreen.jar`.
+To build this mod yourself, you need maven and a JDK, 9 or newer. You do not need the game:
+
+```
+./get-libs.sh
+mvn package
+```
+
+`get-libs.sh` downloads the libraries that the game uses and BaseMod into `lib`. The mod is built into `target/BorderlessFullscreen.jar`. Its contents are the same as with the jars of the game.
 
 To check the mod, run `./verify.sh`. It builds the mod, starts the game with it in a temporary copy, without Steam and without your saves, and checks the window, the mouse and the saved resolution from outside. It takes over the screen for about a minute and a half. The top of the script says what it needs.
+
+GitHub runs `tests/ci.sh` for every change. It needs no game: it builds the mod, and lets it handle a plain LWJGL window.
 
 ## Design notes
 
