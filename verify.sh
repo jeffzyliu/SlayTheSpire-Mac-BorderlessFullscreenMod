@@ -5,7 +5,7 @@
 # The game runs on a stand-in for the desktop, which keeps the focus and the mouse to itself, so you can go on working. That cannot show
 # what macOS does by itself. With --real the game gets the real desktop: the screen must be unlocked, and it takes the focus and the mouse
 # for about a minute. Do not use the Mac meanwhile. A change of the main display is then not tested.
-# Exit status: 0 the mod works, 1 it does not, 2 nothing is known, because the stock game crashed by itself (see the message).
+# Exit status: 0 the mod works, 1 it does not, 2 the stock game crashed at its start, probably by itself: not a pass (see the message).
 # Environment: MVN (default mvn), JAVA_HOME (JDK 9 or newer), KEEP=1 (keep the folder of the runs)
 # Needs the Command Line Tools, and ModTheSpire and BaseMod from the Steam Workshop.
 set -euo pipefail
@@ -199,12 +199,12 @@ check_who_handles_window() {
   if grep -q 'BorderlessFullscreen\] This app handles its window itself' "$run/game.log"; then left=yes; fi
   [ $left = $own ] || die "the app and the mod disagree about who handles the window. The app does it itself: $own; the mod leaves it to the app: $left. They agree through the name of the method coverScreenWhileFocused: see GameWindow.java, and the LWJGL patches of the app"
 }
-stock_game_crashed() {  # by itself, while it opened its window
+stock_game_crashed() {  # probably by itself, while it opened its window
   local log
   [ $own = no ] && [ ! -e "$run/game/state" ] || return 1
   log=$(find "$run/game" -name 'hs_err_pid*.log' | sed -n 1p)
   [ -n "$log" ] || return 1
-  # the mod calls macOS through JNA, so its own crash has that in the stack
+  # The mod calls macOS through JNA, so a crash in such a call has that in the stack. But the mod can also make another thread crash.
   [[ ! $(sed -n '/^Stack:/,/P R O C E S S/p' "$log") =~ jna|borderlessfs ]]
 }
 
@@ -239,7 +239,7 @@ look() {  # NAME WIDTH HEIGHT BORDERLESS: start the game with these settings, an
   wait "$game" 2> /dev/null || true
   game=''
   if stock_game_crashed; then
-    echo "NOT TESTED: the stock game crashed before its first frame. This is a known fault of the stock LWJGL, which touches the window on the wrong thread; it ends about one start in ten, also without the mod. This start says nothing about the mod." >&2
+    echo "NOT TESTED: the stock game crashed before its first frame. Probably this is the known fault of the stock LWJGL, which touches the window on the wrong thread: it ends about one start in ten, also without the mod. Run it again. If it comes twice in a row, look for the cause in the mod." >&2
     exit 2
   fi
   if [ $rc != 0 ]; then
