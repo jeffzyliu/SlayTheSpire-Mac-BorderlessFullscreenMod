@@ -28,14 +28,16 @@ cleanup() {
 }
 trap cleanup EXIT
 
-find_mod() {  # NAME.jar
-  local found
-  found=$(find "$steam/workshop/content/646570" -name "$1" 2> /dev/null | sed -n 1p)
+workshop=$steam/workshop/content/646570
+find_mod() {  # NAME.jar ITEM: the official item in the Workshop; a fork only without it
+  local found=$workshop/$2/$1
+  [ -f "$found" ] || found=$(find "$workshop" -name "$1" 2> /dev/null | sed -n 1p)
   [ -n "$found" ] || die "$1 is not in the Steam Workshop folder: subscribe to it"
   echo "$found"
 }
-mts=$(find_mod ModTheSpire.jar)
-basemod=$(find_mod BaseMod.jar)
+mts=$(find_mod ModTheSpire.jar 1605060445)
+basemod=$(find_mod BaseMod.jar 1605833019)
+echo "with ModTheSpire from the Workshop item $(basename "$(dirname "$mts")")"
 
 mkdir -p "$work"/{build/lib,classes,natives,config}
 cp -R pom.xml src "$work/build/"
