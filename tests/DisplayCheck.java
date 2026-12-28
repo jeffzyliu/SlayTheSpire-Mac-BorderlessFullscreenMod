@@ -36,9 +36,9 @@ import static borderlessfs.ObjC.*;
  * A mod for verify.sh, which talks to it with files in the working directory. It obeys the file command, writes the file state, which says
  * what the game sees, and then deletes command.
  * Always: "button" presses the button of the mod's settings page, "vsync" the game's own switch for VSync. "resolution WIDTH HEIGHT" is
- * the choice of the player in the options. "pointer X Y" moves the pointer as the game does for a controller. "move-window X Y" moves the window, from the bottom left.
- * Only on the stand-in for the desktop: "display WIDTH HEIGHT" gives the main display that size, "stress WIDTH HEIGHT" changes it often.
- * "mouse X Y", "other-app 1|0" and "palette 1|0" act on the stand-in.
+ * the choice of the player in the options. "pointer X Y" moves the pointer as the game does for a controller.
+ * Only on the stand-in for the desktop: "display WIDTH HEIGHT" gives the main display that size, and moves the window once after it, as
+ * macOS may do. "stress WIDTH HEIGHT" changes the display often. Until either has ended, state says "display: changing". "mouse X Y", "other-app 1|0" and "palette 1|0" act on the stand-in.
  */
 @SpireInitializer
 public class DisplayCheck {
@@ -104,11 +104,7 @@ public class DisplayCheck {
                 Settings.SAVED_HEIGHT = Integer.parseInt(words[2]);
                 break;
             case "pointer": Gdx.input.setCursorPosition(Integer.parseInt(words[1]), Integer.parseInt(words[2])); break;
-            case "move-window":
-                moveTo = new NSPoint.ByValue(Double.parseDouble(words[1]), Double.parseDouble(words[2]));
-                dispatchMainAndWait(MOVE_WINDOW);
-                break;
-            case "display": setMainDisplay(Double.parseDouble(words[1]), Double.parseDouble(words[2])); break;
+            case "display": changeDisplay(Double.parseDouble(words[1]), Double.parseDouble(words[2])); break;
             case "stress": stress(Double.parseDouble(words[1]), Double.parseDouble(words[2])); break;
             case "mouse": standIn("move_mouse").invokeVoid(new Object[]{Double.parseDouble(words[1]), Double.parseDouble(words[2])}); break;
             case "other-app": standIn("other_app").invokeVoid(new Object[]{Integer.parseInt(words[1])}); break;
@@ -139,40 +135,64 @@ public class DisplayCheck {
         standIn("main_display").invokeVoid(new Object[]{width, height});
     }
 
+    private static volatile boolean displayChanges = false;
+
+    private abstract static class DisplayChanges extends Thread {
+        abstract void change() throws InterruptedException;
+
+        @Override
+        public void run() {
+            try {
+                change();
+            } catch (InterruptedException e) {
+                throw new RuntimeException(e);
+            }
+            displayChanges = false;
+        }
+
+        void begin() {
+            displayChanges = true;
+            start();
+        }
+    }
+
+    private static final DispatchFunction MOVE_WINDOW = new DispatchFunction() {
+        @Override
+        public void invoke(Pointer context) {
+            msgVoid(gameWindow(), "setFrameOrigin:", new NSPoint.ByValue(300, 200));
+        }
+    };
+
+    private static void changeDisplay(final double width, final double height) {
+        new DisplayChanges() {
+            @Override
+            void change() throws InterruptedException {
+                setMainDisplay(width, height);
+                Thread.sleep(1000); // between the second and the last fit of DisplayFit
+                dispatchMainAndWait(MOVE_WINDOW);
+            }
+        }.begin();
+    }
+
     /** Changes the display again and again, while the game reads its picture in every frame: a program that does both at once crashes. */
     private static void stress(final double width, final double height) {
-        final int changes = 100;
-        final int interval = 200; // long enough for the mod to notice each change and to fit the window
-        final long end = System.currentTimeMillis() + changes * interval;
+        new DisplayChanges() {
+            @Override
+            void change() throws InterruptedException {
+                for (int i = 100; i > 0; i--) {
+                    setMainDisplay(width - i % 2 * 300, height - i % 2 * 100);
+                    Thread.sleep(200); // long enough for the mod to notice the change and to fit the window
+                }
+            }
+        }.begin();
         Gdx.app.postRunnable(new Runnable() {
             @Override
             public void run() {
                 GL11.glReadPixels(0, 0, 1, 1, GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, BufferUtils.createByteBuffer(4));
-                if (System.currentTimeMillis() < end) Gdx.app.postRunnable(this);
+                if (displayChanges) Gdx.app.postRunnable(this);
             }
         });
-        new Thread(new Runnable() {
-            @Override
-            public void run() {
-                try {
-                    for (int i = changes; i > 0; i--) {
-                        setMainDisplay(width - i % 2 * 300, height - i % 2 * 100);
-                        Thread.sleep(interval);
-                    }
-                } catch (InterruptedException e) {
-                    throw new RuntimeException(e);
-                }
-            }
-        }, "DisplayCheck stress").start();
     }
-
-    private static volatile NSPoint.ByValue moveTo;
-    private static final DispatchFunction MOVE_WINDOW = new DispatchFunction() {
-        @Override
-        public void invoke(Pointer context) {
-            msgVoid(gameWindow(), "setFrameOrigin:", moveTo);
-        }
-    };
 
     private static volatile String windowState = "none";
     private static final DispatchFunction LOOK_AT_WINDOW = new DispatchFunction() {
@@ -206,6 +226,7 @@ public class DisplayCheck {
                 + ", last pixel " + ((pixel.get(1) & 255) == 255 ? "drawn" : "missing") + "\n"
                 + "mouse: " + Gdx.input.getX() + " " + Gdx.input.getY() + "\n"
                 + "window: " + windowState + "\n"
+                + "display: " + (displayChanges ? "changing" : "unchanged") + "\n"
                 + (menu == null ? "" : "switches: fullscreen " + menu.optionPanel.fsToggle.enabled
                         + ", borderless " + menu.optionPanel.wfsToggle.enabled
                         + ", resolutions " + menu.optionPanel.resoDropdown.rows.size() + "\n")

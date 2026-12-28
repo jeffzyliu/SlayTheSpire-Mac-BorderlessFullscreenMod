@@ -91,14 +91,25 @@ tell() {  # COMMAND: for DisplayCheck.java, which deletes it when it is done and
   die "the game does not obey: $1"
 }
 state() { sed -n "s/^$1: //p" "$run/game/state"; }  # KEY
+wait_for_display() {  # until DisplayCheck.java has made its changes, however slow the Mac is
+  for _ in {1..600}; do
+    kill -0 "$game" 2> /dev/null || die "the game crashes when the display changes"
+    [ "$(state display)" = changing ] || return 0
+    sleep 0.2
+  done
+  die "after two minutes the test has not yet made its changes of the display"
+}
 fitted() {  # WIDTH HEIGHT: the main display gets this size in points; the picture must fit into it, and the mouse to the picture
-  local window picture x y left top scale at
+  local window wanted="0 $((points_high - $2)) $1 $2" picture x y left top scale at
   tell "display $1 $2"
-  sleep 1
-  tell "move-window 300 200" # as macOS does for a moment after such a change
-  sleep 2.5
-  window=$("$watch" window "$game")
-  [ "$window" = "0 $((points_high - $2)) $1 $2" ] || die "the window for a display of $1 x $2 is at $window"
+  wait_for_display
+  for _ in {1..50}; do
+    window=$("$watch" window "$game")
+    [ "$window" != "$wanted" ] || break
+    sleep 0.2
+  done
+  [ "$window" = "$wanted" ] || die "the window for a display of $1 x $2 is at $window"
+  sleep 0.5
   picture=$(state picture)
   [ "$picture" = "${width}x$height drawn in ${width}x$height, last pixel drawn" ] || die "on a display of $1 x $2 the game sees $picture"
 
@@ -119,8 +130,7 @@ fitted() {  # WIDTH HEIGHT: the main display gets this size in points; the pictu
 }
 follow_display() {
   tell "stress $points_wide $points_high"
-  sleep 22
-  kill -0 "$game" 2> /dev/null || die "the game crashes when the display changes often"
+  wait_for_display
   fitted $((points_wide - 408)) $((points_high - 98)) # bars above and below
   fitted $((points_wide - 408)) $((points_high - 500)) # bars left and right
   fitted "$points_wide" "$points_high"
