@@ -12,6 +12,8 @@ This mod is not yet released to the steam workshop.
 
 The mod is made for the normal Intel version of the game. In an app built with [SlayTheSpire-AppleSilicon](https://github.com/jeffzyliu/SlayTheSpire-AppleSilicon), which has its own fixes for the window and the mouse, it only fits the game to the display.
 
+The Intel version itself sometimes crashes while it opens its window, before the main menu, with or without this mod: start it again.
+
 ## Installation
 
 This mod requires ModTheSpire and BaseMod installed, which can be found in the steam workshop.
