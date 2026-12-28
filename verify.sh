@@ -132,10 +132,15 @@ saved() {  # SETTINGS WHEN
   config=$(tr '\n' ' ' < "$run/game/info.displayconfig")
   [ "$config" = "$1 " ] || die "$(basename "$run"): the saved settings $2 are $config"
 }
-press_settings_button() {  # in a window with a frame
+press_settings_button() {  # in a window with a frame; what it saves must last until the next start
+  local switches
   saved "1280 720 60 false false false" "before the button"
   tell button
   saved "$width $height 60 false true false" "after the button on the settings page"
+  switches=$(state switches)
+  [ "$switches" = "fullscreen false, borderless true" ] || die "after the button, the game's own switches show: $switches"
+  tell vsync
+  saved "$width $height 60 false true true" "after the button and a change of VSync"
 }
 
 report() {  # WHEN: print what is seen of the window on the stand-in, in the words of watch
@@ -226,7 +231,7 @@ END
 look borderless-from-another-display $((width - 408)) $((height - 98)) true
 expect borderless-from-another-display 26 "covers the display" "$width $height 60 false true false"
 look framed 1280 720 false
-expect framed 0 "part of the display" "$width $height 60 false true false"
+expect framed 0 "part of the display" "$width $height 60 false true true"
 if [ $own = yes ]; then
   echo "OK: the mod fits the game to the display, and leaves the rest to this app"
 else

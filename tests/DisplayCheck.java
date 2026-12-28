@@ -8,6 +8,8 @@ import com.badlogic.gdx.backends.lwjgl.LwjglGraphics;
 import com.badlogic.gdx.graphics.Texture;
 import com.evacipated.cardcrawl.modthespire.lib.SpireInitializer;
 import com.evacipated.cardcrawl.modthespire.lib.SpirePatch;
+import com.megacrit.cardcrawl.core.CardCrawlGame;
+import com.megacrit.cardcrawl.screens.mainMenu.MainMenuScreen;
 import com.sun.jna.Function;
 import com.sun.jna.NativeLibrary;
 import com.sun.jna.Pointer;
@@ -31,7 +33,7 @@ import static borderlessfs.ObjC.*;
 /**
  * A mod for verify.sh, which talks to it with files in the working directory. It obeys the file command, writes the file state, which says
  * what the game sees, and then deletes command.
- * Always: "button" presses the button of the mod's settings page. "pointer X Y" moves the pointer
+ * Always: "button" presses the button of the mod's settings page, "vsync" the game's own switch for VSync. "pointer X Y" moves the pointer
  * as the game does for a controller. "move-window X Y" moves the window, from the bottom left.
  * Only on the stand-in for the desktop: "display WIDTH HEIGHT" gives the main display that size, "stress WIDTH HEIGHT" changes it often.
  * "mouse X Y", "other-app 1|0" and "palette 1|0" act on the stand-in.
@@ -92,6 +94,7 @@ public class DisplayCheck {
     private static void obey(String[] words) throws Exception {
         switch (words[0]) {
             case "button": pressSettingsButton(); break;
+            case "vsync": CardCrawlGame.mainMenuScreen.optionPanel.vSyncToggle.toggle(); break;
             case "pointer": Gdx.input.setCursorPosition(Integer.parseInt(words[1]), Integer.parseInt(words[2])); break;
             case "move-window":
                 moveTo = new NSPoint.ByValue(Double.parseDouble(words[1]), Double.parseDouble(words[2]));
@@ -189,11 +192,14 @@ public class DisplayCheck {
         GL11.glClear(GL11.GL_COLOR_BUFFER_BIT);
         GL11.glReadPixels(width - 1, height - 1, 1, 1, GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, pixel);
         dispatchMainAndWait(LOOK_AT_WINDOW);
+        MainMenuScreen menu = CardCrawlGame.mainMenuScreen; // null while the game loads
 
         String state = "picture: " + width + "x" + height + " drawn in " + viewport.get(2) + "x" + viewport.get(3)
                 + ", last pixel " + ((pixel.get(1) & 255) == 255 ? "drawn" : "missing") + "\n"
                 + "mouse: " + Gdx.input.getX() + " " + Gdx.input.getY() + "\n"
                 + "window: " + windowState + "\n"
+                + (menu == null ? "" : "switches: fullscreen " + menu.optionPanel.fsToggle.enabled
+                        + ", borderless " + menu.optionPanel.wfsToggle.enabled + "\n")
                 + (STAND_IN_DESKTOP == null ? "" : standInState());
         Files.write(Paths.get("state.new"), state.getBytes(StandardCharsets.UTF_8));
         Files.move(Paths.get("state.new"), Paths.get("state"), StandardCopyOption.ATOMIC_MOVE);

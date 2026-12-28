@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Get what the mod is built with, without the game: the libraries that the game contains and BaseMod, all from their public downloads, and a
-# stand-in for a class that the public BaseMod does not have yet.
+# Get what the mod is built with, without the game: the libraries that the game contains and BaseMod, all from their public downloads, and
+# stand-ins for the classes of the game that the mod uses and for one that the public BaseMod does not have yet.
 # The result can build the mod and open a window, but not play.
 # Usage: ./get-libs.sh [DIR, default lib]
 set -euo pipefail

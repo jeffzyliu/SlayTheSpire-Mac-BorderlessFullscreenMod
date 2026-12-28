@@ -3,6 +3,7 @@ package borderlessfs;
 import basemod.BaseMod;
 import com.evacipated.cardcrawl.modthespire.lib.SpireInitializer;
 import com.sun.jna.Platform;
+import org.lwjgl.opengl.DisplayMode;
 
 /**
  * Borderless fullscreen for Slay the Spire on macOS, in two parts: before the game starts, the size it has saved becomes that of
@@ -29,7 +30,10 @@ public class BorderlessFullscreen {
         boolean isBorderless = false;
         try {
             isBorderless = DisplayConfig.isBorderless();
-            if (isBorderless) System.out.println("[BorderlessFullscreen] Borderless at " + DisplayConfig.setBorderless() + ".");
+            if (isBorderless) {
+                DisplayMode size = DisplayConfig.setBorderless();
+                System.out.println("[BorderlessFullscreen] Borderless at " + size.getWidth() + "x" + size.getHeight() + ".");
+            }
         } catch (Throwable t) { // also errors of the native library: the game can start without this
             System.err.println("[BorderlessFullscreen] Could not fit the window to the display: " + t);
         }

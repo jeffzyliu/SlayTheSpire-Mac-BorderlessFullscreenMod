@@ -7,6 +7,10 @@ import basemod.ModPanel;
 import basemod.interfaces.PostInitializeSubscriber;
 import com.badlogic.gdx.graphics.Pixmap;
 import com.badlogic.gdx.graphics.Texture;
+import com.megacrit.cardcrawl.core.CardCrawlGame;
+import com.megacrit.cardcrawl.core.Settings;
+import com.megacrit.cardcrawl.screens.options.OptionsPanel;
+import org.lwjgl.opengl.DisplayMode;
 
 /**
  * Mod settings entry with one button that switches the game to borderless windowed mode at the desktop
@@ -36,9 +40,26 @@ public class SettingsPanel implements PostInitializeSubscriber {
 
     private static String apply() {
         try {
-            return "Saved " + DisplayConfig.setBorderless() + " borderless windowed; restart the game";
+            DisplayMode size = DisplayConfig.setBorderless();
+            tellGame(size);
+            return "Saved " + size.getWidth() + "x" + size.getHeight() + " borderless windowed; restart the game";
         } catch (Exception e) {
             return "Failed: " + e;
         }
+    }
+
+    /**
+     * When the player changes VSync or the frame rate, the game writes its own copy of these settings over the file. The running game
+     * uses them for nothing else. Each switch turns its setting around, so both must show the same.
+     */
+    private static void tellGame(DisplayMode size) {
+        Settings.SAVED_WIDTH = size.getWidth();
+        Settings.SAVED_HEIGHT = size.getHeight();
+        Settings.IS_FULLSCREEN = false;
+        Settings.IS_W_FULLSCREEN = true;
+
+        OptionsPanel options = CardCrawlGame.mainMenuScreen.optionPanel;
+        options.fsToggle.enabled = false;
+        options.wfsToggle.enabled = true;
     }
 }

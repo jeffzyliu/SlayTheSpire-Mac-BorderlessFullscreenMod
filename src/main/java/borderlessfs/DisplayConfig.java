@@ -25,8 +25,8 @@ final class DisplayConfig {
         return Files.exists(FILE) && isBorderless(read());
     }
 
-    /** Saves borderless windowed at the size of the main display. Returns the size, such as "1920x1080". */
-    static String setBorderless() throws IOException {
+    /** Saves borderless windowed at the size of the main display, which it returns. */
+    static DisplayMode setBorderless() throws IOException {
         // the game loads LWJGL only after the mods; a second call does nothing
         LwjglNativesLoader.load();
         DisplayMode desktop = Display.getDesktopDisplayMode();
@@ -40,7 +40,7 @@ final class DisplayConfig {
             lines.set(4, "true");
             Files.write(FILE, lines, StandardCharsets.UTF_8);
         }
-        return width + "x" + height;
+        return desktop;
     }
 
     private static boolean isBorderless(List<String> lines) {
