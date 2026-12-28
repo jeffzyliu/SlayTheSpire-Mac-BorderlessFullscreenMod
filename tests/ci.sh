@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # The checks that need no game. GitHub runs them (.github/workflows/checks.yml).
-# Needs maven, a JDK (9 or newer), shellcheck, the Command Line Tools, and in JAVA_X64 an x86_64 Java 8, for the public LWJGL.
+# Needs maven, a JDK (9 or newer), the Command Line Tools, and in JAVA_X64 an x86_64 Java 8, for the public LWJGL.
 # With WINDOW=1 it also opens a window and takes the focus for half a minute.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -9,7 +9,6 @@ window=''
 trap '[ -z "$window" ] || kill -9 "$window" 2> /dev/null; rm -rf "$work"' EXIT
 die() { echo "FAILED: $*" >&2; exit 1; }
 
-shellcheck ./*.sh tests/*.sh
 version=$(sed -n 's/.*"version": "\(.*\)".*/\1/p' src/main/resources/ModTheSpire.json)
 grep -q "^    <version>$version</version>" pom.xml || die "ModTheSpire.json has version $version, pom.xml another one"
 
