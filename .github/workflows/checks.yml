@@ -1,0 +1,34 @@
+# Builds the mod, and checks it on a window of LWJGL, without the game.
+name: checks
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_call: # from release.yml
+  schedule:
+    - cron: "0 6 1 * *" # monthly: finds downloads that have gone
+permissions:
+  contents: read
+jobs:
+  scripts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: shellcheck ./*.sh tests/*.sh
+  mod:
+    runs-on: macos-15-intel # the public LWJGL 2 has no arm64 library
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: zulu
+          java-version: |
+            8
+            21
+      - run: JAVA_X64=$JAVA_HOME_8_X64 WINDOW=1 tests/ci.sh

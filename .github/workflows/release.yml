@@ -1,0 +1,29 @@
+# Makes a draft release with the jar when a version tag is pushed. Before that: set the new version in pom.xml and ModTheSpire.json,
+# and run ./verify.sh, because GitHub cannot play the real game. After it: write the notes on GitHub, and publish the draft.
+name: release
+on:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: read
+jobs:
+  checks:
+    uses: ./.github/workflows/checks.yml
+  release:
+    needs: checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: The tag must be the version of the mod
+        run: |
+          grep -qF "\"version\": \"${GITHUB_REF_NAME#v}\"" src/main/resources/ModTheSpire.json
+      - run: ./get-libs.sh
+      - run: mvn -B -q package
+      - run: gh release create "$GITHUB_REF_NAME" target/BorderlessFullscreen.jar --repo "$GITHUB_REPOSITORY" --verify-tag --draft --title "BorderlessFullscreen ${GITHUB_REF_NAME#v}" --notes ""
+        env:
+          GH_TOKEN: ${{ github.token }}

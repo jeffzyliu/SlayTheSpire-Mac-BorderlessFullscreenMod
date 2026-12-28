@@ -2,9 +2,9 @@
 
 ## Build and install
 
-- Build dependencies are the jars in `lib/`: `BaseMod.jar` (Steam workshop item 1605833019) and `desktop-1.0.jar` (the game, from `SlayTheSpire.app/Contents/Resources`). The pom references them as system-scope dependencies and does not bundle them. `lib/` is gitignored: each developer supplies the jars themselves, and they must be present to build. Replace them when the game or BaseMod updates.
+- Build dependencies are the jars in `lib/`, which `./get-libs.sh` makes from public downloads: `desktop-1.0.jar` holds the libraries that the game contains, not the game, and `BaseMod.jar` is its last release on GitHub. The pom references them as system-scope dependencies and does not bundle them. `lib/` is gitignored. The jars of a real game and of the workshop work there too, and give the same mod.
 - `mvn -q package` produces `target/BorderlessFullscreen.jar` (JNA is not bundled; the mod uses the copy inside the game jar).
-- Install by copying the jar into `~/Library/Application Support/Steam/steamapps/common/SlayTheSpire/SlayTheSpire.app/Contents/Resources/mods/`, then restart the game. `./verify.sh [GAME.app]` is the test: run it after every change (it needs the screen; its header has the details).
+- Install by copying the jar into `~/Library/Application Support/Steam/steamapps/common/SlayTheSpire/SlayTheSpire.app/Contents/Resources/mods/`, then restart the game. `./verify.sh [GAME.app]` is the test: run it after every change (it needs the screen; its header has the details). `tests/ci.sh` is what GitHub runs, without the game; when the mod uses a class that the public downloads lack, add a stand-in to `stand-ins/`.
 - Source level is Java 8 (`maven.compiler.release` 8) because the game ships a Java 8 JRE. No lambdas needed, but keep to Java 8 APIs.
 - `src/main/java/com/evacipated/` holds compile-only stubs of ModTheSpire's annotations; the jar excludes them and ModTheSpire supplies the real ones.
 

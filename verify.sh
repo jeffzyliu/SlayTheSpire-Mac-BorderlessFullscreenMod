@@ -26,26 +26,22 @@ trap cleanup EXIT
 
 find_mod() {  # NAME.jar
   local found
-  found=$(find "$steam/workshop/content/646570" "$repo/lib" -name "$1" 2> /dev/null | sed -n 1p)
+  found=$(find "$steam/workshop/content/646570" -name "$1" 2> /dev/null | sed -n 1p)
   [ -n "$found" ] || die "$1 is not in the Steam Workshop folder: subscribe to it"
   echo "$found"
 }
 mts=$(find_mod ModTheSpire.jar)
 basemod=$(find_mod BaseMod.jar)
 
-mkdir -p "$work"/{build/lib,classes,natives,config,Other.app/Contents/MacOS}
+mkdir -p "$work"/{build/lib,classes,natives,config}
 cp -R pom.xml src "$work/build/"
 cp -c "$res/desktop-1.0.jar" "$work/build/lib/"
 cp "$basemod" "$work/build/lib/"
 "${MVN:-mvn}" -q -f "$work/build/pom.xml" package || die "the build"
 mod=$work/build/target/BorderlessFullscreen.jar
 
+tests/build-watch.sh "$work/Other.app" || die "tests/watch.m"
 watch=$work/Other.app/Contents/MacOS/watch
-clang -fobjc-arc -Wall -Werror -framework AppKit -o "$watch" tests/watch.m
-plutil -create xml1 "$work/Other.app/Contents/Info.plist"
-plutil -insert CFBundleExecutable -string watch "$work/Other.app/Contents/Info.plist"
-plutil -insert CFBundleIdentifier -string borderlessfs.verify.other "$work/Other.app/Contents/Info.plist"
-plutil -insert CFBundlePackageType -string APPL "$work/Other.app/Contents/Info.plist"
 
 # An app of https://github.com/jeffzyliu/SlayTheSpire-AppleSilicon handles its window itself, and may count in pixels
 unzip -q "$res/desktop-1.0.jar" liblwjgl.dylib -d "$work/natives"

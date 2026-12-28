@@ -4,7 +4,7 @@
 //        watch window PID      print x, y, width and height of the window of the game, from the top left of the main display
 //        watch pointer [X Y]   move the pointer there, as a mouse does, and print where it is
 //        watch palette         open a palette like Spotlight for four seconds: it takes the keyboard but leaves the app active
-//        (no arguments)        be another app for four seconds
+//        watch app PID         be another app for four seconds, then give the focus back to that program
 #import <AppKit/AppKit.h>
 #pragma clang diagnostic ignored "-Wdeprecated-declarations"
 
@@ -14,7 +14,7 @@
 - (BOOL)canBecomeKeyWindow { return YES; }
 @end
 
-static int take_focus(BOOL palette) {
+static int take_focus(BOOL palette, pid_t back_to) {
     [NSApplication sharedApplication];
     NSApp.activationPolicy = palette ? NSApplicationActivationPolicyAccessory : NSApplicationActivationPolicyRegular;
     NSWindowStyleMask style = palette ? NSWindowStyleMaskBorderless | NSWindowStyleMaskNonactivatingPanel : NSWindowStyleMaskTitled;
@@ -25,7 +25,11 @@ static int take_focus(BOOL palette) {
         window.hidesOnDeactivate = NO;
     }
     [window makeKeyAndOrderFront:nil];
-    [NSApp performSelector:@selector(terminate:) withObject:nil afterDelay:4];
+    // macOS alone may choose any other program, and lets only the active one choose
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 4 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{
+        if (back_to) [[NSRunningApplication runningApplicationWithProcessIdentifier:back_to] activateWithOptions:NSApplicationActivateAllWindows];
+        [NSApp performSelector:@selector(terminate:) withObject:nil afterDelay:0.5];
+    });
     [NSApp run];
     return 0;
 }
@@ -116,11 +120,16 @@ static int watch(pid_t pid, NSString *other) {
     CGPoint spot = CGPointMake(bounds.origin.x + bounds.size.width / 4, bounds.origin.y + bounds.size.height * 3 / 4);
     CGWarpMouseCursorPosition(spot);
     NSString *cover = owner_at(spot, pid);
+    for (int i = 0; cover && i < 100; i++) { // the Dock may still show that a program starts
+        wait_seconds(0.1);
+        cover = owner_at(spot, pid);
+    }
     if (cover) { printf("a window of %s covers the game, close it and try again\n", cover.UTF8String); return 1; }
     report("with the focus", pid);
 
     NSWorkspaceOpenConfiguration *open = [NSWorkspaceOpenConfiguration configuration];
     open.createsNewApplicationInstance = YES; // one from the last run may be about to end
+    open.arguments = @[@"app", [NSString stringWithFormat:@"%d", pid]];
     [NSWorkspace.sharedWorkspace openApplicationAtURL:[NSURL fileURLWithPath:other] configuration:open completionHandler:nil];
     if (!wait_for_front(pid, NO, 5)) { puts("nothing took the focus"); return 1; }
     report("under another app", pid);
@@ -167,6 +176,8 @@ int main(int argc, char **argv) {
             CGWarpMouseCursorPosition(mouse);
             return result;
         }
-        return take_focus(argc == 2 && !strcmp(argv[1], "palette"));
+        if (argc == 3 && !strcmp(argv[1], "app")) return take_focus(NO, atoi(argv[2]));
+        if (argc == 2 && !strcmp(argv[1], "palette")) return take_focus(YES, 0);
+        return 2;
     }
 }
