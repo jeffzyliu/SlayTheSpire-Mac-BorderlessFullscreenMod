@@ -159,6 +159,7 @@ press_settings_button() {  # in a window with a frame; what it saves must last u
   tell vsync
   saved "1280 720 60 false true false" "after another resolution"
   tell button
+  saved "$width $height 60 false true false" "after the button in borderless mode"
   tell vsync
   saved "$width $height 60 false true true" "after the button in borderless mode and a change of VSync"
 }
