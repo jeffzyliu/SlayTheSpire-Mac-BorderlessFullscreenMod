@@ -154,11 +154,11 @@ report() {  # WHEN: print what is seen of the window on the stand-in, in the wor
 }
 change_focus() {  # the same steps as watch
   for _ in {1..900}; do
-    [ ! -e "$run/game/state" ] || break
+    ! grep -qs '^switches: ' "$run/game/state" || break
     kill -0 "$game" 2> /dev/null || break
     sleep 0.1
   done
-  [ -e "$run/game/state" ] || { echo "the game did not start"; return 1; }
+  grep -qs '^switches: ' "$run/game/state" || { echo "the game did not reach its main menu"; return 1; }
   local x y wide high
   read -r x y wide high <<< "$("$watch" window "$game")"
   [ -n "$high" ] || { echo "the game opened no window"; return 1; }

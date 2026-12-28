@@ -27,6 +27,7 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import static borderlessfs.ObjC.*;
 
@@ -62,13 +63,14 @@ public class DisplayCheck {
     }
 
     public static void initialize() {
+        final AtomicBoolean pending = new AtomicBoolean(false); // or many wait while the game loads, and then hold up its first frames
         Thread thread = new Thread(new Runnable() {
             @Override
             public void run() {
                 try {
                     while (true) {
                         Thread.sleep(100);
-                        if (Gdx.app != null) Gdx.app.postRunnable(new Runnable() {
+                        if (Gdx.app != null && pending.compareAndSet(false, true)) Gdx.app.postRunnable(new Runnable() {
                             @Override
                             public void run() {
                                 try {
@@ -79,6 +81,7 @@ public class DisplayCheck {
                                 } catch (Exception e) {
                                     throw new RuntimeException(e);
                                 }
+                                pending.set(false);
                             }
                         });
                     }
