@@ -120,6 +120,10 @@ static int watch(pid_t pid, NSString *other) {
     CGPoint spot = CGPointMake(bounds.origin.x + bounds.size.width / 4, bounds.origin.y + bounds.size.height * 3 / 4);
     CGWarpMouseCursorPosition(spot);
     NSString *cover = owner_at(spot, pid);
+    for (int i = 0; cover && i < 100; i++) { // the Dock may still show that a program starts
+        wait_seconds(0.1);
+        cover = owner_at(spot, pid);
+    }
     if (cover) { printf("a window of %s covers the game, close it and try again\n", cover.UTF8String); return 1; }
     report("with the focus", pid);
 
