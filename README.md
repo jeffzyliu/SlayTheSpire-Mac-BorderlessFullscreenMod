@@ -4,13 +4,15 @@ This is a ModTheSpire-based mod for Slay the Spire to fix borderless fullscreen 
 
 ![](./docs/menubar-mouseshowing.jpg)
 
-BorderlessFullscreen fixes this behavior, correctly hiding the menu bar whenever the game window is focused, and adding new mouse hiding behavior. Spotlight and similar palettes still open above the game. At each start it also sets the game to the resolution of your main display, so you can switch between displays without changing the graphics settings. When the main display changes while you play, for example because you unplug a monitor, the game moves to the new one. It keeps the resolution it started with until the next start: the whole picture is scaled, with black bars where the display has another shape. A mod config button turns borderless windowed mode on.
+BorderlessFullscreen fixes this behavior, correctly hiding the menu bar whenever the game window is focused, and adding new mouse hiding behavior. Spotlight and similar palettes still open above the game. In borderless windowed mode it also fits the game to your main display: at each start it sets the resolution of that display, so you can switch between displays without changing the graphics settings. When the main display changes while you play, for example because you unplug a monitor, the game moves to the new one. It keeps the resolution it started with until the next start: the whole picture is scaled, with black bars where the display has another shape. A mod config button turns borderless windowed mode on.
 
 ![](./docs/mod-settings.png)
 
 This mod is not yet released to the steam workshop.
 
 The mod is made for the normal Intel version of the game. In an app built with [SlayTheSpire-AppleSilicon](https://github.com/jeffzyliu/SlayTheSpire-AppleSilicon), which has its own fixes for the window and the mouse, it only fits the game to the display.
+
+The Intel version itself sometimes crashes while it opens its window, before the main menu, with or without this mod: start it again.
 
 ## Installation
 
@@ -29,7 +31,7 @@ mvn package
 
 `get-libs.sh` downloads the libraries that the game uses and BaseMod into `lib`. The mod is built into `target/BorderlessFullscreen.jar`. Its contents are the same as with the jars of the game.
 
-To check the mod, run `./verify.sh`. It builds the mod, starts the game with it in a temporary copy, without Steam and without your saves, and checks the window, the mouse and the saved resolution from outside. It takes over the screen for about a minute and a half. The top of the script says what it needs.
+To check the mod, run `./verify.sh`. It builds the mod, starts the game with it in a temporary copy, without Steam and without your saves, and checks the window, the mouse and the saved resolution from outside. The game runs on a stand-in for the desktop, so you can go on using the Mac. The top of the script says what it needs.
 
 GitHub runs `tests/ci.sh` for every change. It needs no game: it builds the mod, and lets it handle a plain LWJGL window.
 
@@ -41,7 +43,7 @@ Next, it messages `setCollectionBehavior` with `(1<<2) | (1<<5) | (1<<8)` like W
 
 When the game opens its window, the mod gives it the focus, and in borderless windowed mode moves it to the main display.
 
-Finally, it checks the location of the mouse, and enforces mouse hiding if the game window is focused and the mouse position is on the game window. This runs regardless of what display mode the game is in.
+Finally, it checks the location of the mouse, and enforces mouse hiding if the game window is focused and the mouse position is on the game window. This runs in borderless windowed mode and in a window with a frame, but not in fullscreen: macOS makes that window itself, and the mod leaves it alone.
 
 The game takes its layout from the resolution it starts with, so a new display cannot change that resolution. Instead the mod fixes the size of the OpenGL picture, stops LWJGL from reporting a new window size to the game, fills the new display with the window, and puts the view with the picture in the middle of it. The bounds of the view convert the mouse position.
 

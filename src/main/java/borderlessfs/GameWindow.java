@@ -20,7 +20,7 @@ final class GameWindow {
     private static final AtomicBoolean pending = new AtomicBoolean(false);
     /** The LWJGL of https://github.com/jeffzyliu/SlayTheSpire-AppleSilicon handles level, position, focus and pointer itself. */
     private static volatile boolean appHandlesWindow = false;
-    /** The number of the window that prepare() has seen; the game makes a new window when it changes the display mode. */
+    /** The number of the window that prepare() has seen. */
     private static long preparedWindow = 0;
     private static boolean borderless;
     private static boolean cursorHidden = false;
@@ -46,7 +46,7 @@ final class GameWindow {
         }
     };
 
-    /** borderless: the game runs in borderless windowed mode. In the other modes only the pointer is handled. */
+    /** borderless: the game runs in borderless windowed mode. In a window with a frame only the pointer is handled, in fullscreen nothing. */
     static void start(boolean borderless) {
         GameWindow.borderless = borderless;
         Thread poller = new Thread(new Runnable() {
@@ -102,7 +102,7 @@ final class GameWindow {
         hideCursor(focused && under == number);
     }
 
-    /** Once for each new window of the game. */
+    /** Once for each window of the game. */
     private static void prepare(Pointer app, Pointer window) {
         if (borderless) {
             msgVoid(window, "setCollectionBehavior:", msgLong(window, "collectionBehavior") | BEHAVIOR);
@@ -123,7 +123,7 @@ final class GameWindow {
         }
     }
 
-    /** The NSWindow subclass of LWJGL 2; the mod launcher has windows of its own. */
+    /** The NSWindow subclass of LWJGL 2; the mod launcher has windows of its own. Null in fullscreen, where macOS makes the window. */
     static Pointer find(Pointer app) {
         Pointer windows = msg(app, "windows");
         long count = msgLong(windows, "count");

@@ -19,13 +19,13 @@ cp -R pom.xml src "$work/"
 mvn -B -q -f "$work/pom.xml" package
 echo "OK: the mod builds"
 
-classes=$work/target/classes:$work/lib/desktop-1.0.jar
+classes=$work/target/classes:$work/lib/desktop-1.0.jar:$work/lib/BaseMod.jar
 mkdir "$work"/{tests,config}
 javac --release 8 -Xlint:-options -cp "$classes" -d "$work/tests" tests/*.java
 java=("$JAVA_X64/bin/java" -Djava.io.tmpdir="$work" -Dorg.lwjgl.opengl.Display.allowSoftwareOpenGL=true -cp "$classes:$work/tests")
 read -r width height <<< "$("$watch" size)"
-(cd "$work/config" && "${java[@]}" borderlessfs.ConfigCheck "$width" "$height") || die "the settings button"
-echo "OK: the settings button saves borderless at ${width}x$height"
+(cd "$work/config" && "${java[@]}" borderlessfs.ConfigCheck "$width" "$height") || die "info.displayconfig"
+echo "OK: the mod saves borderless at ${width}x$height"
 
 [ "${WINDOW:-}" = 1 ] || { echo "not tested: the window (set WINDOW=1)"; exit 0; }
 "${java[@]}" borderlessfs.WindowCheck > "$work/window.log" 2>&1 &

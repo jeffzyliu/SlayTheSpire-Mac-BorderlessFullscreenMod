@@ -2,7 +2,6 @@
 // Usage: watch PID OTHER.app   print what is seen; OTHER.app holds this same program
 //        watch size [pixels]   print the size of the main display, in points or in pixels
 //        watch window PID      print x, y, width and height of the window of the game, from the top left of the main display
-//        watch pointer [X Y]   move the pointer there, as a mouse does, and print where it is
 //        watch palette         open a palette like Spotlight for four seconds: it takes the keyboard but leaves the app active
 //        watch app PID         be another app for four seconds, then give the focus back to that program
 #import <AppKit/AppKit.h>
@@ -153,22 +152,9 @@ static int print_window(pid_t pid) {
     return 0;
 }
 
-static int pointer(const char *x, const char *y) {
-    if (x) {
-        if (!AXIsProcessTrusted()) { puts("not allowed"); return 0; }
-        CGPoint to = {atof(x), atof(y)};
-        CGEventPost(kCGHIDEventTap, (CGEventRef)CFAutorelease(CGEventCreateMouseEvent(NULL, kCGEventMouseMoved, to, kCGMouseButtonLeft)));
-        usleep(300000);
-    }
-    CGPoint mouse = CGEventGetLocation((CGEventRef)CFAutorelease(CGEventCreate(NULL)));
-    printf("%.0f %.0f\n", mouse.x, mouse.y);
-    return 0;
-}
-
 int main(int argc, char **argv) {
     @autoreleasepool {
         if (argc == 3 && !strcmp(argv[1], "window")) return print_window(atoi(argv[2]));
-        if (argc >= 2 && !strcmp(argv[1], "pointer")) return pointer(argc == 4 ? argv[2] : NULL, argv[argc - 1]);
         if (argc >= 2 && !strcmp(argv[1], "size")) return print_size(argc == 3);
         if (argc == 3 && atoi(argv[1]) > 0) {
             CGPoint mouse = CGEventGetLocation((CGEventRef)CFAutorelease(CGEventCreate(NULL)));

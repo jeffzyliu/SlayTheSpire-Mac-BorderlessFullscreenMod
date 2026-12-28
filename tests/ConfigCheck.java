@@ -4,7 +4,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Paths;
 
-/** What the button of the mod settings does to info.displayconfig, in the working directory. Arguments: WIDTH HEIGHT of the display. */
+/** What the mod does to info.displayconfig, in the working directory. Arguments: WIDTH HEIGHT of the display. */
 public class ConfigCheck {
     public static void main(String[] args) {
         int status = 1;
