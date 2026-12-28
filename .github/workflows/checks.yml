@@ -4,6 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_call: # from release.yml
   schedule:
     - cron: "0 6 1 * *" # monthly: finds downloads that have gone
 permissions:
