@@ -55,11 +55,12 @@ if [ $real = no ]; then
   desktop=(env "DYLD_INSERT_LIBRARIES=$work/desktop.dylib")
 fi
 
-# An app of https://github.com/jeffzyliu/SlayTheSpire-AppleSilicon handles its window itself, and may count in pixels
+# An app of https://github.com/jeffzyliu/SlayTheSpire-AppleSilicon handles its window itself, and may count in pixels. The processor tells
+# which app it is, not the method that the mod looks for: so a method that is gone is noticed.
 unzip -q "$res/desktop-1.0.jar" liblwjgl.dylib -d "$work/natives"
 own=no hidpi=no
 misplaced=true # the window opens there as with several displays, and the mod has to move it
-if grep -q coverScreenWhileFocused "$work/natives/liblwjgl.dylib"; then
+if [ "$(lipo -archs "$work/natives/liblwjgl.dylib")" = arm64 ]; then
   own=yes
   misplaced=false
   [ ! -e "$res/hidpi" ] || hidpi=yes
@@ -174,6 +175,12 @@ change_focus() {  # the same steps as watch
   report "with the mouse on another display"
 }
 
+check_who_handles_window() {
+  local left=no
+  if grep -q 'BorderlessFullscreen\] This app handles its window itself' "$run/game.log"; then left=yes; fi
+  [ $left = $own ] || die "the app and the mod disagree about who handles the window. The app does it itself: $own; the mod leaves it to the app: $left. They agree through the name of the method coverScreenWhileFocused: see GameWindow.java, and the LWJGL patches of the app"
+}
+
 look() {  # NAME WIDTH HEIGHT BORDERLESS: start the game with these settings, and write what is seen of its window
   local rc=0
   run=$work/$1
@@ -194,6 +201,7 @@ look() {  # NAME WIDTH HEIGHT BORDERLESS: start the game with these settings, an
   game=$!
   if [ $real = yes ]; then "$watch" "$game" "$work/Other.app" 2> "$run/watch.log"; else change_focus; fi > "$run/seen" || rc=$?
   if [ $rc = 0 ]; then
+    check_who_handles_window
     if [ "$4" = false ]; then press_settings_button
     elif [ $real = no ]; then follow_display
     else echo "not tested: a change of the main display, which needs the stand-in for the desktop"; fi
@@ -223,8 +231,6 @@ END
   saved "$4" "at the end"
   grep -q '^\[BorderlessFullscreen\] Started\.' "$run/game.log" || die "$1: the mod did not start"
   if grep -E '\[BorderlessFullscreen\].*(Could not|Exception|Error)' "$run/game.log" >&2; then die "$1: the mod reports an error"; fi
-  if grep -q 'BorderlessFullscreen\] This app handles its window itself' "$run/game.log"; then left=yes; else left=no; fi
-  [ $left = $own ] || die "$1: app handles its window itself: $own, mod leaves it alone: $left"
   echo "OK: $1"
 }
 
