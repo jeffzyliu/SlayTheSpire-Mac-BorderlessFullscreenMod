@@ -4,9 +4,15 @@
 
 - Build dependencies are the jars in `lib/`, which `./get-libs.sh` makes from public downloads: `desktop-1.0.jar` holds the libraries that the game contains, not the game, and `BaseMod.jar` is its last release on GitHub. The pom references them as system-scope dependencies and does not bundle them. `lib/` is gitignored. The jars of a real game and of the workshop work there too, and give the same mod.
 - `mvn -q package` produces `target/BorderlessFullscreen.jar` (JNA is not bundled; the mod uses the copy inside the game jar).
-- Install by copying the jar into `~/Library/Application Support/Steam/steamapps/common/SlayTheSpire/SlayTheSpire.app/Contents/Resources/mods/`, then restart the game. `./verify.sh [GAME.app]` is the test: run it after every change. The game then runs on a stand-in for the desktop, which leaves the focus and the mouse alone; before a release, and after a new macOS, run it with `--real` too, and ask the user before. Its header has the details. `tests/ci.sh` is what GitHub runs, without the game; when the mod uses a class that the public downloads lack, add a stand-in to `stand-ins/`.
+- Install by copying the jar into `~/Library/Application Support/Steam/steamapps/common/SlayTheSpire/SlayTheSpire.app/Contents/Resources/mods/`, then restart the game. `./verify.sh [GAME.app]` is the test: run it after every change, without `--real`. The game then runs on a stand-in for the desktop, which leaves the focus and the mouse alone. Its header has the details. `tests/ci.sh` is what GitHub runs, without the game; when the mod uses a class that the public downloads lack, add a stand-in to `stand-ins/`.
 - Source level is Java 8 (`maven.compiler.release` 8) because the game ships a Java 8 JRE. No lambdas needed, but keep to Java 8 APIs.
 - `src/main/java/com/evacipated/` holds compile-only stubs of ModTheSpire's annotations; the jar excludes them and ModTheSpire supplies the real ones.
+
+## Tests on the real desktop
+
+Tests on the real desktop (`./verify.sh --real`) are not part of any routine: not after a change, before a release or after a macOS update. Run one only to answer a specific question that the stand-in cannot. First tell the user the question, the command and how long it takes the screen, and wait for their yes. Each yes covers that one run; a repeat needs a new one. Such questions are whether macOS gives the game the focus, and whether it shows its own pointer over the game.
+
+The window test of `tests/ci.sh` (`WINDOW=1`) also uses the real desktop. It is for GitHub, not for the user's Mac.
 
 ## Architecture
 
