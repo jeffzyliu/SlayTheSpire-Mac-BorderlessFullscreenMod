@@ -28,7 +28,9 @@ read -r width height <<< "$("$watch" size)"
 echo "OK: the mod saves borderless at ${width}x$height"
 
 [ "${WINDOW:-}" = 1 ] || { echo "not tested: the window (set WINDOW=1)"; exit 0; }
-"${java[@]}" borderlessfs.WindowCheck > "$work/window.log" 2>&1 &
+shim=$work/setview_on_main.dylib
+clang -arch x86_64 -dynamiclib -framework AppKit -Wno-deprecated-declarations -o "$shim" tests/setview_on_main.m
+DYLD_INSERT_LIBRARIES=$shim "${java[@]}" borderlessfs.WindowCheck > "$work/window.log" 2>&1 &
 window=$!
 "$watch" "$window" "$work/Other.app" > "$work/seen" || { cat "$work/window.log" "$work/seen" >&2; die "the window"; }
 diff - "$work/seen" << END || { cat "$work/window.log" >&2; die "the window: < expected, > seen"; }
@@ -38,4 +40,5 @@ with it again: level 26, pointer hidden, covers the display
 under a palette: level 0, pointer visible, covers the display
 after the palette: level 26, pointer hidden, covers the display
 END
+grep -q 'setView: moved to the main thread' "$work/window.log" || die "setview_on_main.m did not load"
 echo "OK: the window covers the menu bar and hides the pointer only while it has the focus"
