@@ -16,7 +16,8 @@
     </properties>
 
     <dependencies>
-        <!-- Compile-only: BaseMod and the game (libgdx, LWJGL, JNA) are on the classpath at runtime. -->
+        <!-- Compile-only: BaseMod and the game (libgdx, LWJGL, JNA) are on the classpath at runtime.
+             The version is that of the Workshop item. get-libs.sh fetches an older public build, and Maven takes the jar whatever it says. -->
         <dependency>
             <groupId>basemod</groupId>
             <artifactId>basemod</artifactId>
