@@ -19,15 +19,18 @@ jobs:
           persist-credentials: false
       - run: shellcheck ./*.sh tests/*.sh
   mod:
-    runs-on: macos-15-intel # the public LWJGL 2 has no arm64 library
+    runs-on: macos-26
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+      # the public LWJGL 2 has no arm64 library, so an Intel Java runs it under Rosetta
+      - run: arch -x86_64 /usr/bin/true || softwareupdate --install-rosetta --agree-to-license
       - uses: actions/setup-java@v5
         with:
           distribution: zulu
+          architecture: x64
           java-version: |
             8
             21
